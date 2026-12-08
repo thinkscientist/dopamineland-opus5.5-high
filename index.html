@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dopamine Land</title>
+<meta name="claude:search" content="Dopamine Land is an interactive 3D candy world built with three.js that you ride through by scrolling. Tap glossy jellies, part a whirlpool of sprinkles, pop iridescent bubbles and spin neon rings while live generated music plays and confetti flies. It looks like a glowing toy theme park with a sky that turns from sunset pink to violet night, and fills a dopamine meter that triggers a rush of fireworks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: an exuberant toy world, loud and joyful, every touch rewarded
+   IDEA a candy theme park you ride through, where every object is a musical toy
+   PICTURE full-bleed three.js world: jelly pops, sprinkle storm, bubble sea, neon orbit, bloom, live sound
+   COLOUR sky moves tangerine-pink, mint, lilac, aqua, violet night; plum ink #2b0b3f on white sticker cards; hot pink #ff2e88
+   TYPE Bagel Fat One display + Figtree text
+   LAYOUT canvas fixed behind; one zone per screen, sticker card alternating left and right; on phones the card docks at the bottom */
+:root{color-scheme:light;--ink:#2b0b3f;--pink:#ff2e88;--sun:#ffd23f;--mint:#2ee6b8;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#ff9a76;color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;touch-action:manipulation}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;cursor:crosshair}
+nav{position:fixed;top:12px;left:12px;right:12px;z-index:10;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:999px;box-shadow:4px 4px 0 var(--ink)}
+.brand{font:400 22px/1 'Bagel Fat One',Figtree,sans-serif;color:var(--pink);white-space:nowrap;text-decoration:none}
+.links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:999px}
+.links a:hover{background:#ffe6f1}
+.links a.on{background:var(--ink);color:#fff}
+.meter{display:flex;align-items:center;gap:8px;flex:none}
+.meter span{font-weight:800;font-size:13px}
+.bar{width:110px;height:14px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--sun),var(--pink));transition:width .15s}
+.snd{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font:800 14px Figtree,sans-serif;cursor:pointer}
+.snd[aria-pressed=false]{background:#fff}
+.snd svg{width:18px;height:18px}
+main{position:relative;z-index:2;pointer-events:none}
+section{min-height:100svh;display:flex;align-items:center;padding:110px max(5vw,16px) 56px}
+section.r{justify-content:flex-end}
+.card{max-width:440px;background:var(--card);border:3px solid var(--ink);border-radius:28px;padding:26px 30px 28px;box-shadow:8px 8px 0 var(--ink)}
+.card h2{font:400 clamp(36px,5vw,52px)/1.05 'Bagel Fat One',Figtree,sans-serif;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+.card p{margin:0 0 14px}
+.chip{display:inline-block;font-weight:800;font-size:14px;padding:6px 14px;border-radius:99px;background:var(--c,var(--sun));border:2px solid var(--ink)}
+a,button{pointer-events:auto}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border:3px solid var(--ink);border-radius:999px;background:var(--pink);color:#fff;font:800 17px Figtree,sans-serif;box-shadow:4px 4px 0 var(--ink);cursor:pointer;text-decoration:none;transition:transform .08s,box-shadow .08s}
+.btn.alt{background:#fff;color:var(--ink)}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+#home{flex-direction:column;align-items:flex-start;justify-content:center;gap:22px}
+h1{font:400 clamp(64px,13vw,184px)/.92 'Bagel Fat One',Figtree,sans-serif;margin:0;color:#fff;letter-spacing:-.02em;text-shadow:5px 5px 0 var(--pink),10px 10px 0 var(--ink);max-width:7ch}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 18px}
+.stats div{border:2px solid var(--ink);border-radius:16px;padding:10px 12px;background:#fff6d6}
+.stats b{display:block;font:400 34px/1 'Bagel Fat One',Figtree,sans-serif;color:var(--pink)}
+.stats small{font-size:13px;font-weight:600}
+#finale{flex-direction:column;justify-content:center;gap:28px;align-items:flex-start}
+footer{max-width:440px;font-size:14px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.88);border-radius:16px;padding:12px 16px;border:2px solid var(--ink)}
+#load{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#ffd23f,#ff5fa2 60%,#7b2cff);transition:opacity .8s}
+#load.gone{opacity:0;pointer-events:none}
+#load div{text-align:center;padding:24px}
+#load b{display:block;font:400 clamp(48px,10vw,96px)/1 'Bagel Fat One',Figtree,sans-serif;color:#fff;text-shadow:4px 4px 0 var(--ink);animation:bob 1.2s ease-in-out infinite}
+#load p{font-weight:800;font-size:18px;margin:16px 0 0}
+#toast{position:fixed;left:50%;top:44%;z-index:15;transform:translate(-50%,-50%) scale(0);font:400 clamp(48px,11vw,132px)/1 'Bagel Fat One',Figtree,sans-serif;color:#fff;text-shadow:5px 5px 0 var(--pink),10px 10px 0 var(--ink);pointer-events:none;white-space:nowrap}
+#toast.show{animation:pop 1.8s cubic-bezier(.2,1.6,.4,1) forwards}
+#combo{position:fixed;z-index:12;pointer-events:none;font:400 30px/1 'Bagel Fat One',Figtree,sans-serif;color:#fff;text-shadow:3px 3px 0 var(--ink);opacity:0;transform:translate(-50%,-120%)}
+@keyframes bob{50%{transform:translateY(-12px) rotate(-3deg)}}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(-12deg)}25%{transform:translate(-50%,-50%) scale(1.1) rotate(3deg)}80%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1.3);opacity:0}}
+@media(max-width:820px){.meter span{display:none}.bar{width:64px}}
+@media(max-width:600px){
+nav{flex-wrap:wrap;border-radius:24px;gap:8px;padding:8px 8px 6px 14px}
+.links{order:3;flex-basis:100%}
+.links a{font-size:14px;padding:6px 10px}
+.brand{flex:1;font-size:20px;overflow:hidden;text-overflow:ellipsis}
+#sndt{display:none}
+.snd{padding:0 12px}
+.bar{width:56px}
+section{align-items:flex-end;padding:150px 16px 22px}
+section.r{justify-content:flex-start}
+.card{max-width:none;width:100%;padding:18px 20px 20px;box-shadow:5px 5px 0 var(--ink)}
+.card p{font-size:16px}
+#home{justify-content:space-between}
+h1{text-shadow:3px 3px 0 var(--pink),6px 6px 0 var(--ink)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#load b{animation:none}}
+</style>
+</head>
+<body>
+<div id="load"><div><b>Dopamine Land</b><p>Mixing the colours…</p></div></div>
+<canvas id="gl" aria-label="Interactive 3D candy world"></canvas>
+<nav>
+  <a class="brand" href="#home">Dopamine Land</a>
+  <div class="links">
+    <a href="#home" class="on">Arrival</a><a href="#pops">Jelly Pops</a><a href="#storm">Sprinkle Storm</a><a href="#bubbles">Bubble Sea</a><a href="#orbit">Neon Orbit</a><a href="#finale">Encore</a>
+  </div>
+  <div class="meter" title="Dopamine meter: fill it for a rush"><span>Dopamine</span><div class="bar"><i id="fill"></i></div></div>
+  <button class="snd" id="snd" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path id="wav" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="sndt">Sound</span></button>
+</nav>
+<main>
+  <section id="home">
+    <h1>Dopamine Land</h1>
+    <div class="card">
+      <p>A pocket world made of jelly, sprinkles, soap bubbles and light. Click anything. Everything answers with colour and a note, and fast clicks climb the scale.</p>
+      <div class="row"><a class="btn" href="#pops" data-go>Start the ride</a><button class="btn alt" id="snd2">Turn sound on</button></div>
+    </div>
+  </section>
+  <section id="pops" class="r">
+    <div class="card">
+      <span class="chip" style="--c:#7cf0b0">Tap a jelly</span>
+      <h2>Jelly Pops</h2>
+      <p>Nine jellies perched on candy-striped sticks, bouncing on every kick drum. Tap one and it boings a note; bigger jellies sing lower.</p>
+    </div>
+  </section>
+  <section id="storm">
+    <div class="card">
+      <span class="chip" style="--c:#c9a6ff">Move through it, then tap</span>
+      <h2>Sprinkle Storm</h2>
+      <p>Two thousand sprinkles caught in a whirlpool. Sweep your pointer through them to part the storm, or tap to kick it into overdrive.</p>
+    </div>
+  </section>
+  <section id="bubbles" class="r">
+    <div class="card">
+      <span class="chip" style="--c:#8ef3ff">Pop them</span>
+      <h2>Bubble Sea</h2>
+      <p>Soap-film bubbles drift up through an aqua sky, every one shimmering a different rainbow. Pop them for a splash. They always come back.</p>
+    </div>
+  </section>
+  <section id="orbit">
+    <div class="card">
+      <span class="chip" style="--c:#ff7ad9">Hit the knot</span>
+      <h2>Neon Orbit</h2>
+      <p>Night falls at the far edge of the land. The rings spin to the music, and the bars around the knot are the soundtrack itself, measured live as it plays.</p>
+    </div>
+  </section>
+  <section id="finale">
+    <div class="card">
+      <h2>You made it across</h2>
+      <div class="stats"><div><b id="sHits">0</b><small>hits</small></div><div><b id="sBest">0</b><small>best combo</small></div><div><b id="sRush">0</b><small>rushes</small></div></div>
+      <div class="row"><button class="btn" id="again">One more hit</button></div>
+    </div>
+    <footer>Dopamine Land is built with three.js and the Web Audio API. The music is made live in your browser, nothing is recorded or sent anywhere. Best with sound on.</footer>
+  </section>
+</main>
+<div id="combo"></div>
+<div id="toast">Dopamine rush!</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const loadEl = $('#load');
+const fail = m => { loadEl.querySelector('p').textContent = m; };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MO = RM ? .3 : 1;
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------------- state ---------------- */
+const stats = { hits: 0, best: 0, rushes: 0 };
+let combo = 0, lastHit = 0, level = 0, rush = 0, pulse = 0, muted = false;
+const boot = d => { if (d && d.stats) Object.assign(stats, d.stats); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+window.claude?.hot?.snapshot?.(() => ({ stats }));
+
+/* ---------------- audio ---------------- */
+let ac = null, mix, master, verb, analyser, fdata, noiseBuf, step = 0, nextStep = 0;
+const BPM = 104, SD = 60 / BPM / 4;
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+const SCALE = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93];
+const CHORDS = [[48, 55, 59, 64, 67], [45, 52, 57, 60, 64], [41, 48, 57, 60, 64], [43, 50, 55, 59, 62]];
+const beatQ = [];
+function startAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const len = ac.sampleRate * 3, ib = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ib.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  mix = ac.createGain(); verb = ac.createConvolver(); verb.buffer = ib;
+  const wet = ac.createGain(); wet.gain.value = .45; verb.connect(wet); wet.connect(mix);
+  analyser = ac.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = .75; fdata = new Uint8Array(analyser.frequencyBinCount);
+  master = ac.createGain(); master.gain.value = muted ? 0 : .85;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+  mix.connect(analyser); analyser.connect(master); master.connect(comp); comp.connect(ac.destination);
+  nextStep = ac.currentTime + .1;
+  setInterval(schedule, 25);
+  updSound();
+}
+function out(node, send) { node.connect(mix); if (send) { const s = ac.createGain(); s.gain.value = send; node.connect(s); s.connect(verb); } }
+function tone(f, t, { type = 'sine', a = .005, d = .6, v = .2, send = .3, from = 0, g = .15 } = {}) {
+  const o = ac.createOscillator(), e = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(from || f, t); if (from) o.frequency.exponentialRampToValueAtTime(f, t + g);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + a); e.gain.exponentialRampToValueAtTime(.0001, t + a + d);
+  o.connect(e); out(e, send); o.start(t); o.stop(t + a + d + .05);
+}
+function hiss(t, { d = .1, v = .2, type = 'highpass', f = 6000, f2 = 0, q = 1, send = .15 } = {}) {
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), e = ac.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
+  e.gain.setValueAtTime(v, t); e.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(fl); fl.connect(e); out(e, send); s.start(t, Math.random() * .4); s.stop(t + d + .05);
+}
+function pad(notes, t, dur) {
+  const fl = ac.createBiquadFilter(), e = ac.createGain();
+  fl.type = 'lowpass'; fl.frequency.setValueAtTime(700, t); fl.frequency.linearRampToValueAtTime(1500, t + dur * .5); fl.frequency.linearRampToValueAtTime(800, t + dur);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.05, t + .7); e.gain.setValueAtTime(.05, t + dur - .2); e.gain.linearRampToValueAtTime(0, t + dur + .8);
+  fl.connect(e); out(e, .6);
+  notes.forEach(n => [-7, 7].forEach(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + dur + 1); }));
+}
+function playStep(s, t) {
+  const bar = Math.floor(s / 16) % 4, st = s % 16, ch = CHORDS[bar];
+  if (st === 0) pad(ch, t, SD * 16);
+  if (st === 0 || st === 8 || (st === 10 && bar % 2)) { tone(48, t, { from: 150, g: .1, d: .38, v: .6, send: 0 }); beatQ.push(t); }
+  if (st === 4 || st === 12) hiss(t, { d: .14, v: .1, type: 'bandpass', f: 1600, q: .8, send: .3 });
+  if (st % 4 === 2) hiss(t, { d: .04, v: .05, f: 8000, send: 0 });
+  if (st % 2 === 0 && (s >> 6) % 2 === 1 || st % 4 === 0) {
+    const n = ch[[1, 3, 2, 4, 3, 2, 4, 1][(st >> 1) % 8]] + 12;
+    tone(mtof(n), t, { d: .45, v: .045, send: .7 }); tone(mtof(n) * 3, t, { d: .12, v: .012, send: .5 });
+  }
+  if (st === 0) tone(mtof(ch[0] - 12), t, { type: 'triangle', a: .02, d: SD * 14, v: .12, send: 0 });
+}
+function schedule() { while (nextStep < ac.currentTime + .12) { playStep(step, nextStep); nextStep += SD; step++; } }
+const sfx = {
+  pluck(m) { if (!ac) return; const t = ac.currentTime; tone(mtof(m), t, { type: 'triangle', d: .9, v: .22, send: .45 }); tone(mtof(m + 12), t, { d: .5, v: .07, send: .5 }); },
+  boing(m) { if (!ac) return; const t = ac.currentTime; tone(mtof(m), t, { from: mtof(m) * 2.4, g: .2, d: .7, v: .3, send: .3 }); tone(mtof(m + 12), t + .04, { type: 'triangle', d: .5, v: .08, send: .5 }); },
+  pop(m) { if (!ac) return; const t = ac.currentTime; hiss(t, { d: .05, v: .3, type: 'bandpass', f: 3200, q: 2 }); tone(mtof(m + 12), t, { from: mtof(m), g: .04, d: .25, v: .2, send: .5 }); },
+  swirl() { if (!ac) return; const t = ac.currentTime; hiss(t, { d: 1.1, v: .22, type: 'bandpass', f: 300, f2: 5000, q: 4, send: .5 }); SCALE.slice(3, 11).forEach((m, i) => tone(mtof(m), t + i * .045, { d: .35, v: .07, send: .6 })); },
+  stab(bar) { if (!ac) return; const t = ac.currentTime; CHORDS[bar].forEach(m => tone(mtof(m + 12), t, { type: 'sawtooth', d: .9, v: .035, send: .6 })); tone(mtof(CHORDS[bar][0]), t, { from: 400, g: .08, d: .6, v: .3, send: .2 }); },
+  boom() { if (!ac) return; const t = ac.currentTime; hiss(t, { d: .9, v: .35, type: 'lowpass', f: 900, f2: 80, send: .5 }); for (let i = 0; i < 6; i++) hiss(t + .25 + Math.random() * .5, { d: .03, v: .12, f: 7000, send: .3 }); },
+  rush() { if (!ac) return; const t = ac.currentTime; hiss(t, { d: 1.6, v: .25, type: 'bandpass', f: 200, f2: 8000, q: 2, send: .4 }); SCALE.forEach((m, i) => tone(mtof(m), t + i * .05, { type: 'triangle', d: .6, v: .09, send: .6 })); }
+};
+const sndBtns = [$('#snd'), $('#snd2')];
+function updSound() {
+  const on = !!ac && !muted;
+  $('#snd').setAttribute('aria-pressed', on); $('#sndt').textContent = on ? 'Sound on' : 'Sound off';
+  $('#wav').style.opacity = on ? 1 : .2; $('#snd2').textContent = on ? 'Sound is on' : 'Turn sound on';
+  if (master) master.gain.setTargetAtTime(muted ? 0 : .85, ac.currentTime, .05);
+}
+sndBtns.forEach((b, i) => b.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!ac) { muted = false; startAudio(); } else if (i === 1) { muted = false; ac.resume(); } else muted = !muted;
+  updSound(); if (!muted) sfx.pluck(72);
+}));
+updSound();
+
+/* ---------------- three ---------------- */
+(async () => {
+let THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
+try {
+  THREE = await import('three');
+  ({ EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js'));
+  ({ RenderPass } = await import('three/addons/postprocessing/RenderPass.js'));
+  ({ UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js'));
+  ({ OutputPass } = await import('three/addons/postprocessing/OutputPass.js'));
+} catch (e) { console.error(e); fail('The 3D engine could not load. Check your connection and refresh.'); return; }
+
+const canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { fail('This browser cannot draw WebGL, so Dopamine Land cannot open here.'); return; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.NoToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 1200);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .55, .9);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const C = h => new THREE.Color(h);
+const U = { time: { value: 0 }, pulse: { value: 0 } };
+const NOISE = `vec3 m289(vec3 x){return x-floor(x*(1./289.))*289.;}vec4 m289(vec4 x){return x-floor(x*(1./289.))*289.;}
+vec4 perm(vec4 x){return m289(((x*34.)+1.)*x);}vec4 tis(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float snoise(vec3 v){const vec2 C=vec2(1./6.,1./3.);const vec4 D=vec4(0.,.5,1.,2.);
+vec3 i=floor(v+dot(v,C.yyy));vec3 x0=v-i+dot(i,C.xxx);vec3 g=step(x0.yzx,x0.xyz);vec3 l=1.-g;vec3 i1=min(g.xyz,l.zxy);vec3 i2=max(g.xyz,l.zxy);
+vec3 x1=x0-i1+C.xxx;vec3 x2=x0-i2+C.yyy;vec3 x3=x0-D.yyy;i=m289(i);
+vec4 p=perm(perm(perm(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+float n_=.142857142857;vec3 ns=n_*D.wyz-D.xzx;vec4 j=p-49.*floor(p*ns.z*ns.z);vec4 x_=floor(j*ns.z);vec4 y_=floor(j-7.*x_);
+vec4 x=x_*ns.x+ns.yyyy;vec4 y=y_*ns.x+ns.yyyy;vec4 h=1.-abs(x)-abs(y);vec4 b0=vec4(x.xy,y.xy);vec4 b1=vec4(x.zw,y.zw);
+vec4 s0=floor(b0)*2.+1.;vec4 s1=floor(b1)*2.+1.;vec4 sh=-step(h,vec4(0.));vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+vec3 p0=vec3(a0.xy,h.x);vec3 p1=vec3(a0.zw,h.y);vec3 p2=vec3(a1.xy,h.z);vec3 p3=vec3(a1.zw,h.w);
+vec4 nm=tis(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=nm.x;p1*=nm.y;p2*=nm.z;p3*=nm.w;
+vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;
+return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}`;
+const HUE = `vec3 hue(float h){return .5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));}`;
+const BLOBV = `uniform float uTime,uAmp,uWob,uSeed,uPulse,uFreq;varying vec3 vN;varying vec3 vP;varying float vD;${NOISE}
+void main(){vec3 n0=normalize(normal);float n=snoise(position*uFreq+vec3(uSeed,uSeed*.7,uTime*.3));
+float w=sin(uTime*16.+position.y*5.+uSeed)*uWob*.35;vec3 p=position+n0*(n*uAmp+w+uPulse*.05);vD=n;
+vec4 wp=modelMatrix*vec4(p,1.);vP=wp.xyz;vN=normalize(mat3(modelMatrix)*n0);gl_Position=projectionMatrix*viewMatrix*wp;}`;
+const CANDYF = `uniform vec3 uA,uB;uniform float uTime,uGlow,uPulse;varying vec3 vN;varying vec3 vP;varying float vD;${HUE}
+void main(){vec3 V=normalize(cameraPosition-vP);vec3 N=normalize(vN);float fr=pow(1.-max(dot(N,V),0.),2.2);
+vec3 L=normalize(vec3(.4,.9,.5));float dif=max(dot(N,L),0.)*.55+.45;float sp=pow(max(dot(N,normalize(L+V)),0.),70.);
+float sp2=pow(max(dot(N,normalize(normalize(vec3(-.6,.2,.6))+V)),0.),18.)*.22;
+vec3 base=mix(uA,uB,smoothstep(-.8,.8,vD*.7+N.y*.9));vec3 ir=hue(fr*.9+vD*.25+uTime*.04);
+gl_FragColor=vec4(base*dif*(1.-fr*.4)+ir*fr*.6+sp*1.7+sp2+base*(uGlow+uPulse*.3),1.);}`;
+const BUBF = `uniform float uTime,uSeed,uAlpha;varying vec3 vN;varying vec3 vP;varying float vD;${HUE}
+void main(){vec3 V=normalize(cameraPosition-vP);vec3 N=normalize(vN);float fr=pow(1.-max(dot(N,V),0.),1.5);
+vec3 L=normalize(vec3(.4,.9,.5));float sp=pow(max(dot(N,normalize(L+V)),0.),90.);
+vec3 film=hue(fr*1.5+vD*.6+uTime*.08+uSeed);gl_FragColor=vec4(film*(.3+fr*1.2)+sp*2.6,clamp(.05+fr*.8+sp,0.,1.)*uAlpha);}`;
+
+function blobMat(a, b, o = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: U.time, uPulse: U.pulse, uA: { value: C(a) }, uB: { value: C(b) }, uAmp: { value: o.amp ?? .16 }, uWob: { value: 0 }, uSeed: { value: rnd(0, 20) }, uGlow: { value: o.glow ?? 0 }, uFreq: { value: o.freq ?? 1.3 }, uAlpha: { value: 1 } },
+    vertexShader: BLOBV, fragmentShader: o.bubble ? BUBF : CANDYF, transparent: !!o.bubble, depthWrite: !o.bubble
+  });
+}
+function stripeMat(a, b, rep = 12) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uA: { value: C(a) }, uB: { value: C(b) }, uRep: { value: rep } },
+    vertexShader: `varying vec2 vU;varying vec3 vN;varying vec3 vP;void main(){vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform vec3 uA,uB;uniform float uRep;varying vec2 vU;varying vec3 vN;varying vec3 vP;
+void main(){vec3 N=normalize(vN);vec3 V=normalize(cameraPosition-vP);vec3 L=normalize(vec3(.4,.9,.5));
+float f=fract(vU.x*2.+vU.y*uRep);float s=smoothstep(.47,.53,f)-smoothstep(.97,1.,f);vec3 c=mix(uA,uB,s);
+float dif=max(dot(N,L),0.)*.5+.5;float sp=pow(max(dot(N,normalize(L+V)),0.),50.);gl_FragColor=vec4(c*dif+sp*.9,1.);}`
+  });
+}
+
+/* palettes per zone: sky top, sky bottom, ground low, ground high, contour line */
+const PAL = [
+  ['#ff4f9a', '#ffb070', '#ff7ab6', '#ffcf5a', '#fff2a8'],
+  ['#21cfae', '#fff1a0', '#59e6a6', '#ffe066', '#ffffff'],
+  ['#8a5cff', '#ff9ad5', '#b78cff', '#ff8fc7', '#fff0ff'],
+  ['#1f7fff', '#8ef3ff', '#3fc6ff', '#a3fff0', '#ffffff'],
+  ['#0a0026', '#4a0a66', '#170538', '#3a0b5e', '#ff2ea6'],
+  ['#ff3d7f', '#ffcf66', '#ff7ab6', '#ffd36b', '#ffffff']
+].map(p => p.map(C));
+const ZN = PAL.length;
+
+/* sky */
+const skyU = { uTop: { value: C('#000') }, uBot: { value: C('#000') }, uTime: U.time, uRush: { value: 0 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false,
+  vertexShader: `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `uniform vec3 uTop,uBot;uniform float uTime,uRush;varying vec3 vD;${HUE}
+void main(){vec3 d=normalize(vD);vec3 c=mix(uBot,uTop,smoothstep(-.05,.6,d.y));
+float band=exp(-pow((d.y-.06)*8.,2.));c+=hue(d.x*.4+d.z*.2+uTime*.03)*band*.12;
+c*=.9+.1*(sin(d.x*5.+d.y*13.+uTime*.12)*.5+.5);
+c+=hue(atan(d.x,d.z)*.32+d.y+uTime*.6)*uRush*.4;gl_FragColor=vec4(c*.72,1.);}`
+}));
+sky.renderOrder = -1;
+scene.add(sky);
+const starGeo = new THREE.BufferGeometry(), sp = [];
+for (let i = 0; i < 1400; i++) { const v = new THREE.Vector3(rnd(-1, 1), rnd(.02, 1), rnd(-1, 1)).normalize().multiplyScalar(500); sp.push(v.x, v.y, v.z); }
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+const starMat = new THREE.PointsMaterial({ color: C('#ffffff').multiplyScalar(2), size: 2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
+sky.add(new THREE.Points(starGeo, starMat));
+
+/* ground with glowing contour lines */
+const gGeo = new THREE.PlaneGeometry(300, 620, 180, 360);
+gGeo.rotateX(-Math.PI / 2); gGeo.translate(0, 0, -200);
+const gp = gGeo.attributes.position;
+for (let i = 0; i < gp.count; i++) {
+  const x = gp.getX(i), z = gp.getZ(i);
+  let h = 3 * Math.sin(x * .06 + z * .02) * Math.cos(z * .05) + 1.6 * Math.sin(x * .13 - z * .09) + .8 * Math.sin(z * .21 + x * .05);
+  h *= .45 + Math.min(Math.abs(x) / 30, 2.2);
+  gp.setY(i, h - 9);
+}
+gGeo.computeVertexNormals();
+const gU = { uC1: { value: C('#000') }, uC2: { value: C('#000') }, uLine: { value: C('#000') }, uFog: { value: C('#000') }, uTime: U.time, uPulse: U.pulse };
+scene.add(new THREE.Mesh(gGeo, new THREE.ShaderMaterial({
+  uniforms: gU,
+  vertexShader: `varying float vH;varying vec3 vN;varying vec3 vP;void main(){vH=position.y+9.;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `uniform vec3 uC1,uC2,uLine,uFog;uniform float uTime,uPulse;varying float vH;varying vec3 vN;varying vec3 vP;
+void main(){vec3 N=normalize(vN);float dif=max(dot(N,normalize(vec3(.4,.9,.5))),0.)*.55+.45;
+vec3 c=mix(uC1,uC2,smoothstep(-5.,8.,vH))*dif;float h=vH*.6-uTime*.4;float g=abs(fract(h-.5)-.5)/fwidth(h);
+float ln=1.-min(g/1.4,1.);c+=uLine*ln*(1.1+uPulse*1.4);float d=length(vP-cameraPosition);
+c=mix(c,uFog,smoothstep(45.,240.,d));gl_FragColor=vec4(c,1.);}`
+})));
+
+/* floating bokeh dust */
+const dot = document.createElement('canvas'); dot.width = dot.height = 64;
+const dg = dot.getContext('2d'), gr = dg.createRadialGradient(32, 32, 0, 32, 32, 32);
+gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+dg.fillStyle = gr; dg.fillRect(0, 0, 64, 64);
+const dustGeo = new THREE.BufferGeometry(), dpos = [], dcol = [];
+const DC = ['#ffffff', '#ffe066', '#ff8fd0', '#8ef3ff', '#b9ff9e'].map(C);
+for (let i = 0; i < 1100; i++) { dpos.push(rnd(-50, 50), rnd(-4, 30), rnd(-440, 40)); const c = pick(DC); dcol.push(c.r * 1.6, c.g * 1.6, c.b * 1.6); }
+dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dpos, 3));
+dustGeo.setAttribute('color', new THREE.Float32BufferAttribute(dcol, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: .55, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(dust);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xff88cc, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 10, 6); scene.add(sun);
+
+/* confetti pool */
+const CN = 2600, dummy = new THREE.Object3D();
+const conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.24, .13), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CN);
+conf.instanceMatrix.setUsage(THREE.DynamicDrawUsage); conf.frustumCulled = false;
+const cP = new Float32Array(CN * 3), cV = new Float32Array(CN * 3), cR = new Float32Array(CN * 3), cW = new Float32Array(CN * 3), cL = new Float32Array(CN), cS = new Float32Array(CN);
+let cHead = 0;
+dummy.scale.setScalar(0); dummy.updateMatrix();
+for (let i = 0; i < CN; i++) { conf.setMatrixAt(i, dummy.matrix); conf.setColorAt(i, C('#fff')); }
+scene.add(conf);
+const CANDY = ['#ff2e88', '#ffd23f', '#2ee6b8', '#7b5cff', '#ff7a3d', '#4fc3ff', '#ffffff'].map(h => C(h).multiplyScalar(1.5));
+const AQUA = ['#8ef3ff', '#ffffff', '#4fc3ff', '#b6fff4', '#c9a6ff'].map(h => C(h).multiplyScalar(1.6));
+const NEON = ['#ff2ea6', '#2ef2ff', '#ffe62e', '#a35cff', '#ffffff'].map(h => C(h).multiplyScalar(2.2));
+const tmpC = new THREE.Color();
+function burst(p, n, pal = CANDY, spd = 8, size = 1, up = .35) {
+  for (let k = 0; k < n; k++) {
+    const i = cHead; cHead = (cHead + 1) % CN;
+    const th = rnd(0, Math.PI * 2), ph = Math.acos(rnd(-1, 1)), s = spd * rnd(.25, 1);
+    cP[i * 3] = p.x; cP[i * 3 + 1] = p.y; cP[i * 3 + 2] = p.z;
+    cV[i * 3] = Math.sin(ph) * Math.cos(th) * s; cV[i * 3 + 1] = Math.cos(ph) * s + spd * up; cV[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * s;
+    for (let a = 0; a < 3; a++) { cR[i * 3 + a] = rnd(0, 6); cW[i * 3 + a] = rnd(-12, 12); }
+    cL[i] = rnd(1.4, 2.8); cS[i] = size * rnd(.6, 1.4);
+    conf.setColorAt(i, tmpC.copy(pick(pal)));
+  }
+  conf.instanceColor.needsUpdate = true;
+}
+function updConf(dt) {
+  const drag = Math.exp(-1.7 * dt);
+  for (let i = 0; i < CN; i++) {
+    if (cL[i] <= 0) continue;
+    cL[i] -= dt; const j = i * 3;
+    cV[j + 1] -= 7 * dt; cV[j] *= drag; cV[j + 1] *= drag; cV[j + 2] *= drag;
+    cP[j] += cV[j] * dt; cP[j + 1] += cV[j + 1] * dt; cP[j + 2] += cV[j + 2] * dt;
+    cR[j] += cW[j] * dt; cR[j + 1] += cW[j + 1] * dt; cR[j + 2] += cW[j + 2] * dt;
+    dummy.position.set(cP[j], cP[j + 1], cP[j + 2]); dummy.rotation.set(cR[j], cR[j + 1], cR[j + 2]);
+    dummy.scale.setScalar(cL[i] > 0 ? cS[i] * Math.min(1, cL[i] * 2) : 0);
+    dummy.updateMatrix(); conf.setMatrixAt(i, dummy.matrix);
+  }
+  conf.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------------- zones ---------------- */
+const F = [[0, 4, -6], [0, 2.5, -86], [0, 4, -166], [0, 4, -246], [0, 5, -328]].map(a => new THREE.Vector3(...a));
+const clickables = [];
+const spring = o => { o.userData.k = { x: 0, v: 0 }; return o; };
+const kick = (o, f) => { o.userData.k.v += f; };
+
+/* zone 0: arrival */
+const core = spring(new THREE.Mesh(new THREE.SphereGeometry(3, 160, 120), blobMat('#ff2e88', '#ffd23f', { amp: .32, freq: .55, glow: .05 })));
+core.position.copy(F[0]); scene.add(core);
+core.userData.hit = (p, m) => { kick(core, 7); sfx.boing(m - 12); burst(p, 90, CANDY, 11); };
+clickables.push(core);
+const tori = [['#4fc3ff', '#ffffff', 5, .38], ['#ffd23f', '#ff7a3d', 6.4, .26]].map(([a, b, r, t], i) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 32, 200), blobMat(a, b, { amp: .05, freq: 2 }));
+  m.position.copy(F[0]); m.rotation.set(1.2 + i * .5, i * .8, 0); m.userData.spin = 0;
+  m.userData.hit = p => { m.userData.spin += 5; sfx.stab(Math.floor(step / 16) % 4); burst(p, 60, CANDY, 9); };
+  scene.add(m); clickables.push(m); return m;
+});
+const sats = Array.from({ length: 7 }, (_, i) => {
+  const cs = [['#2ee6b8', '#fff'], ['#7b5cff', '#ff8fd0'], ['#ffd23f', '#ff2e88'], ['#4fc3ff', '#b6fff4']][i % 4];
+  const m = spring(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), blobMat(cs[0], cs[1], { amp: .2 })));
+  m.userData.o = { r: rnd(7, 9.5), s: rnd(.25, .5) * (i % 2 ? 1 : -1), a: i / 7 * Math.PI * 2, tilt: rnd(-.6, .6), size: rnd(.45, .9) };
+  m.userData.hit = (p, mm) => { kick(m, 9); sfx.pluck(mm); burst(p, 45, CANDY, 7); };
+  scene.add(m); clickables.push(m); return m;
+});
+
+/* zone 1: jelly pops */
+const JC = [['#ff2e88', '#ff9a3d'], ['#14d9a0', '#c6ff4d'], ['#ffc400', '#ff5f3d'], ['#7b4dff', '#ff5fd2'], ['#ff5a1f', '#ffd23f'], ['#1fa8ff', '#7cf5ff']];
+const jellies = [];
+for (let i = 0; i < 9; i++) {
+  const s = [1.9, 1.3, 1.6, 1.1, 2.2, 1.2, 1.5, 1.0, 1.7][i];
+  const x = (i - 4) * 2.6 + rnd(-.4, .4), z = F[1].z - Math.abs(i - 4) * 1.6 + (i % 2 ? -2.5 : 1);
+  const top = F[1].y + [0, 2, -1, 1.5, -.5, 2.5, 0, 3, -1.5][i];
+  const c = JC[i % JC.length];
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, top + 11, 20, 1), stripeMat(c[0], '#ffffff', 9));
+  pole.position.set(x, (top - 11) / 2 - s * .7, z); scene.add(pole);
+  const j = spring(new THREE.Mesh(new THREE.SphereGeometry(1, 72, 54), blobMat(c[0], c[1], { amp: .14, freq: 1.1, glow: .04 })));
+  j.position.set(x, top, z); j.userData.base = top; j.userData.s = s; j.scale.setScalar(s);
+  const note = 48 + Math.round((2.3 - s) * 10);
+  j.userData.hit = (p, m) => { kick(j, 10); sfx.boing(Math.max(note, m - 12)); burst(p, 70, [C(c[0]).multiplyScalar(1.6), C(c[1]).multiplyScalar(1.6), C('#fff').multiplyScalar(1.6)], 9); };
+  scene.add(j); clickables.push(j); jellies.push(j);
+}
+
+/* zone 2: sprinkle storm */
+const SN = 2000;
+const spr = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.07, .42, 3, 8), new THREE.MeshStandardMaterial({ roughness: .35, metalness: 0 }), SN);
+spr.instanceMatrix.setUsage(THREE.DynamicDrawUsage); spr.frustumCulled = false;
+const SC = ['#ff2e88', '#ffd23f', '#2ee6b8', '#ffffff', '#4fc3ff', '#ff7a3d', '#a37bff'].map(C);
+const sd = Array.from({ length: SN }, (_, i) => {
+  spr.setColorAt(i, pick(SC));
+  return { r: 2.4 + Math.random() ** .7 * 11, a: rnd(0, 6.283), y: rnd(-6, 8), w: rnd(.6, 1.1), rx: rnd(0, 6), ry: rnd(0, 6), ox: 0, oy: 0, oz: 0 };
+});
+scene.add(spr);
+const eye = spring(new THREE.Mesh(new THREE.SphereGeometry(1.5, 96, 72), blobMat('#ffffff', '#ff8fd0', { amp: .25, glow: .25 })));
+eye.position.copy(F[2]); scene.add(eye); clickables.push(eye);
+let storm = 1;
+const stormHit = (p, m, big) => { storm = Math.min(storm + (big ? 7 : 4), 9); sfx.swirl(); burst(p, big ? 120 : 60, CANDY, 12); };
+eye.userData.hit = (p, m) => { kick(eye, 12); stormHit(p, m, true); };
+
+/* zone 3: bubble sea */
+const bubbles = Array.from({ length: 46 }, () => {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), blobMat('#fff', '#fff', { amp: .07, freq: .9, bubble: true }));
+  b.renderOrder = 2;
+  const r = () => { b.userData = { ...b.userData, x: rnd(-14, 14), z: F[3].z + rnd(-16, 5), y: F[3].y + rnd(-14, -6), s: rnd(.45, 1.5), v: rnd(.8, 1.7), ph: rnd(0, 6), pop: 0, dead: 0 }; };
+  b.userData.reset = r; r(); b.userData.y = F[3].y + rnd(-10, 14);
+  b.userData.hit = (p, m) => { if (b.userData.pop || b.userData.dead) return; b.userData.pop = .001; sfx.pop(m); burst(b.position, 40 + b.userData.s * 30, AQUA, 6 + b.userData.s * 3, .8, .1); };
+  scene.add(b); clickables.push(b); return b;
+});
+
+/* zone 4: neon orbit */
+const knot = spring(new THREE.Mesh(new THREE.TorusKnotGeometry(2.1, .62, 300, 40), blobMat('#ff2ea6', '#2ef2ff', { amp: .08, freq: 1.4, glow: .12 })));
+knot.position.copy(F[4]); scene.add(knot); clickables.push(knot);
+const rings = Array.from({ length: 7 }, (_, i) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(3.8 + i * .95, .055 + i * .006, 8, 220), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 7, 1, .6).multiplyScalar(1.5) }));
+  m.position.copy(F[4]); m.userData.ax = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); m.userData.sp = rnd(.2, .6) * (i % 2 ? 1 : -1); m.userData.kick = 0;
+  m.userData.hit = p => knot.userData.hit(p, SCALE[(stats.hits) % SCALE.length]);
+  scene.add(m); clickables.push(m); return m;
+});
+knot.userData.hit = p => { kick(knot, 10); rings.forEach(r => r.userData.kick += 4); sfx.stab(Math.floor(step / 16) % 4); burst(p, 110, NEON, 12); };
+const EQ = 72;
+const eq = new THREE.InstancedMesh(new THREE.BoxGeometry(.32, 1, .32).translate(0, .5, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), EQ);
+for (let i = 0; i < EQ; i++) eq.setColorAt(i, new THREE.Color().setHSL(i / EQ, 1, .6).multiplyScalar(1.8));
+eq.position.copy(F[4]); eq.position.z -= 3; eq.frustumCulled = false; scene.add(eq);
+const eqv = new Float32Array(EQ);
+
+/* ---------------- camera path ---------------- */
+const SIDE = [-1, 1, -1, 1, -1];
+let pathP, pathL, narrow = false;
+function buildPath() {
+  const asp = innerWidth / innerHeight;
+  narrow = innerWidth < 600 || asp < .7;
+  const D = narrow ? Math.min(34, 17 / Math.max(asp, .45)) : 18;
+  const halfW = D * Math.tan(THREE.MathUtils.degToRad(27.5)) * asp;
+  const P = [], L = [];
+  F.forEach((f, i) => {
+    const dx = narrow ? 0 : SIDE[i] * Math.min(7, halfW * .42);
+    P.push(new THREE.Vector3(f.x + dx, f.y + (narrow ? 3 : 1.6), f.z + D * (i === 4 ? 1.45 : 1)));
+    L.push(new THREE.Vector3(f.x + dx, f.y + (narrow ? -3.4 : 0), f.z));
+    const n = F[i + 1];
+    if (n) { P.push(new THREE.Vector3(-dx * .5, f.y + 17, (f.z + n.z) / 2 + D * .6)); L.push(new THREE.Vector3(0, 0, (f.z + n.z) / 2 - 20)); }
+  });
+  P.push(new THREE.Vector3(0, 22, -362)); L.push(new THREE.Vector3(0, 2, -330));
+  P.push(new THREE.Vector3(0, 34, -392)); L.push(new THREE.Vector3(0, 2, -300));
+  pathP = new THREE.CatmullRomCurve3(P, false, 'centripetal'); pathL = new THREE.CatmullRomCurve3(L, false, 'centripetal');
+}
+buildPath();
+const secs = [...document.querySelectorAll('main section')];
+let tops = [];
+const measure = () => { tops = secs.map(s => s.getBoundingClientRect().top + scrollY); };
+measure();
+function scrollF() {
+  const y = scrollY + 1;
+  for (let i = secs.length - 1; i >= 0; i--) if (y >= tops[i]) return i === secs.length - 1 ? i : i + Math.min(1, (y - tops[i]) / (tops[i + 1] - tops[i]));
+  return 0;
+}
+let sf = scrollF(), sfS = sf, zone = 0;
+const camP = pathP.getPoint(sf / (ZN - 1)), camL = pathL.getPoint(sf / (ZN - 1));
+const navA = [...document.querySelectorAll('.links a')];
+
+/* ---------------- input ---------------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), mouse = new THREE.Vector2(), mouseS = new THREE.Vector2();
+const stormPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -F[2].z), stormPt = new THREE.Vector3(999, 999, 999), tmpV = new THREE.Vector3();
+let lastTrail = 0, pointerIn = false;
+addEventListener('pointermove', e => {
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); pointerIn = true;
+  if (e.pointerType === 'mouse' && performance.now() - lastTrail > 30) {
+    lastTrail = performance.now(); ray.setFromCamera(mouse, camera);
+    burst(ray.ray.at(9, tmpV), 2, CANDY, .8, .45, .2);
+  }
+});
+const comboEl = $('#combo');
+function hitScore(x, y) {
+  const now = performance.now();
+  combo = now - lastHit < 1100 ? combo + 1 : 1; lastHit = now;
+  stats.hits++; stats.best = Math.max(stats.best, combo);
+  if (!rush) level = Math.min(1, level + .04 + combo * .006);
+  if (combo > 1) { comboEl.textContent = 'x' + combo; comboEl.style.left = x + 'px'; comboEl.style.top = y + 'px'; comboEl.animate([{ opacity: 1, transform: 'translate(-50%,-120%) scale(1.3)' }, { opacity: 0, transform: 'translate(-50%,-260%) scale(1)' }], { duration: 700, easing: 'ease-out' }); }
+  if (level >= 1 && !rush) startRush();
+  try { navigator.vibrate?.(12); } catch (e) {}
+  updHud();
+  return SCALE[(combo - 1) % SCALE.length];
+}
+addEventListener('click', e => {
+  if (e.target.closest('a,button,nav')) return;
+  startAudio();
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(clickables, false).find(h => h.object.visible && !h.object.userData.dead);
+  const m = hitScore(e.clientX, e.clientY);
+  if (hit) hit.object.userData.hit(hit.point, m);
+  else {
+    const p = ray.ray.at(14, tmpV).clone();
+    if (zone === 2) stormHit(p, m, false); else { sfx.pluck(m); burst(p, 50, zone === 4 ? NEON : zone === 3 ? AQUA : CANDY, 8); }
+  }
+});
+navA.concat([...document.querySelectorAll('[data-go],.brand')]).forEach(a => a.addEventListener('click', e => {
+  e.preventDefault(); startAudio(); updSound();
+  document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+}));
+function fireworks(n, delay = 260) {
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    const dir = camL.clone().sub(camP).normalize();
+    const p = camP.clone().addScaledVector(dir, rnd(22, 34)).add(new THREE.Vector3(rnd(-12, 12), rnd(2, 10), rnd(-6, 6)));
+    burst(p, 150, pick([CANDY, NEON, AQUA]), 15, 1.1, .1); sfx.boom();
+  }, i * delay);
+}
+$('#again').addEventListener('click', () => {
+  startAudio(); updSound(); fireworks(RM ? 2 : 7);
+  setTimeout(() => $('#home').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }), 1400);
+});
+const toast = $('#toast');
+function startRush() {
+  rush = 6; stats.rushes++; sfx.rush(); toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
+  if (!RM) fireworks(4, 350);
+}
+const fillEl = $('#fill');
+function updHud() {
+  fillEl.style.width = (rush ? 100 : level * 100) + '%';
+  $('#sHits').textContent = stats.hits; $('#sBest').textContent = stats.best; $('#sRush').textContent = stats.rushes;
+}
+updHud();
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); buildPath(); measure();
+});
+addEventListener('load', measure);
+
+/* ---------------- loop ---------------- */
+const clock = new THREE.Clock();
+let t = 0, vBeat = -1, first = true, hudT = 0;
+const lerpPal = (k, a, b, f) => PAL[a][k].clone().lerp(PAL[b][k], f);
+function stepSpring(o, dt, kk = 140, damp = 7) { const s = o.userData.k; s.v += (-kk * s.x - damp * s.v) * dt; s.x += s.v * dt; return s.x; }
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), .05); t += dt * MO; U.time.value = t;
+
+  // beat
+  if (ac) { while (beatQ.length && beatQ[0] <= ac.currentTime) { beatQ.shift(); pulse = 1; jellies.forEach(j => kick(j, 1.6 * MO)); } }
+  else { const b = Math.floor(t / (SD * 8)); if (b !== vBeat) { vBeat = b; pulse = 1; jellies.forEach(j => kick(j, 1.2 * MO)); } }
+  pulse *= Math.exp(-dt * 6); U.pulse.value = pulse * MO;
+
+  // scroll + camera
+  sf = scrollF(); sfS += (sf - sfS) * (1 - Math.exp(-dt * 3.2));
+  const si = Math.min(ZN - 2, Math.floor(sfS)), sfr = THREE.MathUtils.smoothstep(sfS - si, .18, .82);
+  const u = Math.max(0, Math.min(1, (si + sfr) / (ZN - 1)));
+  mouseS.lerp(mouse, 1 - Math.exp(-dt * 3));
+  camP.copy(pathP.getPoint(u)); camL.copy(pathL.getPoint(u));
+  camera.position.copy(camP).add(tmpV.set(mouseS.x * 1.4 * MO, mouseS.y * .9 * MO + Math.sin(t * .6) * .25 * MO, 0));
+  camera.lookAt(camL);
+  const z = Math.round(sf); if (z !== zone) { zone = z; navA.forEach((a, i) => a.classList.toggle('on', i === zone)); }
+
+  // palette
+  const a = Math.min(ZN - 1, Math.floor(sfS)), b = Math.min(ZN - 1, a + 1), f = THREE.MathUtils.smoothstep(sfS - a, 0, 1);
+  skyU.uTop.value.copy(lerpPal(0, a, b, f)); skyU.uBot.value.copy(lerpPal(1, a, b, f));
+  gU.uC1.value.copy(lerpPal(2, a, b, f)); gU.uC2.value.copy(lerpPal(3, a, b, f));
+  gU.uLine.value.copy(lerpPal(4, a, b, f)).multiplyScalar(1.4); gU.uFog.value.copy(skyU.uBot.value).multiplyScalar(.88);
+  const night = Math.max(0, 1 - Math.abs(sfS - 4) * 1.1); starMat.opacity = night;
+  sky.position.copy(camera.position);
+
+  // rush
+  if (rush > 0) { rush -= dt; if (rush <= 0) { rush = 0; level = 0; } if (!RM && Math.random() < dt * 4) fireworks(1); }
+  else level = Math.max(0, level - dt * .025);
+  skyU.uRush.value += ((rush ? 1 : 0) - skyU.uRush.value) * (1 - Math.exp(-dt * 3));
+  bloom.strength = .6 + night * .15 + skyU.uRush.value * .7 + pulse * .12;
+  hudT -= dt; if (hudT <= 0) { hudT = .1; updHud(); }
+
+  // zone 0
+  const sq = stepSpring(core, dt, 90, 5);
+  core.scale.set(1 - sq * .05, 1 + sq * .1, 1 - sq * .05); core.rotation.y = t * .15; core.material.uniforms.uWob.value = Math.abs(sq) * .4;
+  tori.forEach((m, i) => { m.userData.spin *= Math.exp(-dt * 1.5); m.rotation.x += dt * (.15 + m.userData.spin) * (i ? -1 : 1) * MO; m.rotation.y += dt * (.2 + m.userData.spin * .5) * MO; });
+  sats.forEach(m => {
+    const o = m.userData.o, ang = o.a + t * o.s, s = stepSpring(m, dt);
+    m.position.set(F[0].x + Math.cos(ang) * o.r, F[0].y + Math.sin(ang) * o.r * o.tilt + Math.sin(t + o.a) * .6, F[0].z + Math.sin(ang) * o.r * .7);
+    m.scale.set(o.size * (1 - s * .1), o.size * (1 + s * .2), o.size * (1 - s * .1)); m.material.uniforms.uWob.value = Math.abs(s) * .6;
+  });
+
+  // zone 1
+  jellies.forEach(j => {
+    const s = stepSpring(j, dt, 120, 6), k = j.userData.s;
+    j.scale.set(k * (1 - s * .12), k * (1 + s * .22), k * (1 - s * .12));
+    j.position.y = j.userData.base + s * k * .25 + Math.sin(t * 1.3 + k * 4) * .12;
+    j.material.uniforms.uWob.value = Math.min(1, Math.abs(s) * .6);
+  });
+
+  // zone 2
+  const near2 = Math.abs(sfS - 2) < 1.3;
+  if (near2) {
+    storm += (1 - storm) * (1 - Math.exp(-dt * .8));
+    stormPt.set(999, 999, 999);
+    if (pointerIn) { ray.setFromCamera(mouse, camera); ray.ray.intersectPlane(stormPlane, stormPt) || stormPt.set(999, 999, 999); }
+    const se = stepSpring(eye, dt); eye.scale.setScalar(1 + se * .15); eye.material.uniforms.uWob.value = Math.abs(se) * .5;
+    eye.rotation.y += dt * storm * .5;
+    for (let i = 0; i < SN; i++) {
+      const d = sd[i];
+      d.a += dt * d.w * storm * (2.2 / Math.sqrt(d.r)) * MO;
+      const px = F[2].x + Math.cos(d.a) * d.r, py = F[2].y + d.y + Math.sin(d.a * 2 + t) * .4, pz = F[2].z + Math.sin(d.a) * d.r * .55;
+      const dx = px + d.ox - stormPt.x, dy = py + d.oy - stormPt.y, dist = Math.hypot(dx, dy);
+      if (dist < 3.2) { const fo = (3.2 - dist) / 3.2 * 26 * dt; d.ox += dx / (dist + .01) * fo; d.oy += dy / (dist + .01) * fo; d.oz += fo * .6; }
+      const dec = Math.exp(-dt * 1.6); d.ox *= dec; d.oy *= dec; d.oz *= dec;
+      d.rx += dt * 3 * storm; d.ry += dt * 2;
+      dummy.position.set(px + d.ox, py + d.oy, pz + d.oz); dummy.rotation.set(d.rx, d.ry, d.a); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); spr.setMatrixAt(i, dummy.matrix);
+    }
+    spr.instanceMatrix.needsUpdate = true;
+  }
+
+  // zone 3
+  if (Math.abs(sfS - 3) < 1.4) bubbles.forEach(b => {
+    const d = b.userData, mu = b.material.uniforms;
+    if (d.dead > 0) { d.dead -= dt; if (d.dead <= 0) { d.reset(); b.visible = true; mu.uAlpha.value = 1; } return; }
+    d.y += dt * d.v * MO; d.ph += dt;
+    if (d.y > F[3].y + 16) d.reset();
+    b.position.set(d.x + Math.sin(d.ph * .8) * .8, d.y, d.z + Math.cos(d.ph * .6) * .5);
+    let s = d.s * (1 + Math.sin(d.ph * 3) * .03);
+    if (d.pop) { d.pop += dt * 6; s *= 1 + d.pop * .5; mu.uAlpha.value = Math.max(0, 1 - d.pop); if (d.pop >= 1) { d.pop = 0; d.dead = rnd(1, 2.5); b.visible = false; } }
+    b.scale.setScalar(s);
+  });
+
+  // zone 4
+  if (Math.abs(sfS - 4) < 1.6) {
+    const sk = stepSpring(knot, dt); knot.scale.setScalar(1 + sk * .08 + pulse * .04); knot.material.uniforms.uWob.value = Math.abs(sk) * .4;
+    knot.rotation.x += dt * .3 * MO; knot.rotation.y += dt * .45 * MO;
+    rings.forEach((r, i) => { r.userData.kick *= Math.exp(-dt * 1.4); r.rotateOnAxis(r.userData.ax, dt * (r.userData.sp + r.userData.kick) * MO); r.scale.setScalar(1 + pulse * .035 * (i + 1) * .3); });
+    if (analyser && !muted) analyser.getByteFrequencyData(fdata);
+    for (let i = 0; i < EQ; i++) {
+      const k = i < EQ / 2 ? i : EQ - 1 - i;
+      const target = analyser && !muted ? fdata[Math.min(fdata.length - 1, 2 + k)] / 255 : .25 + .2 * Math.sin(t * 3 + i * .5) * Math.sin(t * 1.7 + i * .21) + pulse * .4;
+      eqv[i] += (target - eqv[i]) * Math.min(1, dt * 14);
+      const ang = i / EQ * Math.PI * 2;
+      dummy.position.set(Math.cos(ang) * 9.6, Math.sin(ang) * 9.6, 0); dummy.rotation.set(0, 0, ang - Math.PI / 2);
+      dummy.scale.set(1, .25 + eqv[i] * 4.2, 1); dummy.updateMatrix(); eq.setMatrixAt(i, dummy.matrix);
+    }
+    eq.instanceMatrix.needsUpdate = true; eq.rotation.z = t * .05;
+  }
+
+  dust.position.y = Math.sin(t * .3) * .8;
+  updConf(dt);
+  composer.render();
+  if (first) { first = false; loadEl.classList.add('gone'); if (!RM) setTimeout(() => fireworks(3, 300), 500); }
+}
+frame();
+})();
+}
+</script>
+</body>
+</html>
